@@ -59,8 +59,8 @@ h3 { font-size: 1.02rem !important; font-weight: 600 !important; margin-top: 1.4
 * { scrollbar-color: #2a3038 transparent; }
 [data-testid="stDataFrame"], [data-testid="stTable"] { font-variant-numeric: tabular-nums; }
 
-.page-meta { display:flex; gap:.6rem; align-items:center; color:%(ink2)s; font-size:.82rem; margin:.15rem 0 1.1rem; }
-.pill { border:1px solid #2c323b; border-radius:999px; padding:.08rem .55rem; font-size:.75rem; color:%(ink2)s; }
+.page-meta { display:flex; flex-wrap:wrap; gap:.4rem .6rem; align-items:center; color:%(ink2)s; font-size:.82rem; margin:.15rem 0 1.1rem; }
+.pill { white-space:nowrap; border:1px solid #2c323b; border-radius:999px; padding:.08rem .55rem; font-size:.75rem; color:%(ink2)s; }
 .pill.live { border-color: rgba(10,172,35,.45); color:#53c556; }
 
 .strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); border:1px solid #232830;
@@ -94,7 +94,7 @@ def page_header(title: str, real: bool = False, live: bool = False):
     st.title(title)
     if real:
         badge = (f'<span class="pill live">실제 값 {AS_OF:%m/%d} 기준</span>'
-                 '<span>최근 10영업일은 ECOS·FRED 실제 값, 그 이전 추이는 샘플</span>')
+                 '<span>최근 10영업일 실제 일별 값 · 이전은 실제 월평균 기반</span>')
     else:
         badge = f'<span class="pill">샘플 데이터</span><span>기준일 {date.today():%Y-%m-%d}</span>'
     if live:

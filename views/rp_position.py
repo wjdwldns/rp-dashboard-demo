@@ -26,7 +26,7 @@ with left:
     bar_chart(ladder, "만기일", "금액(억원)", unit="억원")
 with right:
     st.subheader("구성")
-    by = st.segmented_control("기준", ["상대방", "담보"], default="상대방", label_visibility="collapsed") or "상대방"
+    by = st.segmented_control("기준", ["상대방", "구분", "담보"], default="상대방", label_visibility="collapsed") or "상대방"
     comp = book.groupby(by)["금액(억원)"].sum().sort_values(ascending=False)
     fig = go.Figure(go.Pie(
         labels=comp.index, values=comp.values, hole=0.62, sort=False, direction="clockwise",
@@ -57,6 +57,7 @@ st.caption("가정: 롤오버 대상이 같은 약정일수로 (기존 금리 + 
 
 st.subheader("MMF 설정액 추이 (RP 매수 수급)")
 line_chart(mmf_aum().to_frame(), ["MMF 설정액(조원)"], "조원", height=260)
+st.caption("금융투자협회 집계 보도(2025년 말 193.4조 → 11/17 291.4조, 사상 최대)를 이은 경로이며, 12월은 연말 법인 자금 유출을 가정했습니다.")
 
 with st.expander("계약 상세"):
     st.dataframe(book, hide_index=True, width="stretch", column_config={

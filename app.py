@@ -18,5 +18,5 @@ pages = {
 }
 
 st.sidebar.markdown("**RP 운용 대시보드**")
-st.sidebar.caption("데모 버전 · 시장 지표의 최근 값은 12/07 실제 값, 포지션·발행 일정은 샘플입니다")
+st.sidebar.caption("데모 버전 · 시장 지표는 ECOS·FRED 실제 값 기반(12/07), RP 포지션·발행 일정은 실제 수준에 맞춘 샘플입니다")
 st.navigation(pages).run()

@@ -1,0 +1,74 @@
+"""시장 데이터 스냅샷을 data/ 아래 CSV로 저장한다 (키 없이 실행 가능).
+
+- data/kr_monthly.csv : ECOS 월평균 (sample 키는 호출당 10건이라 기간을 나눠 받는다)
+- data/us_daily.csv   : FRED 일별 (SOFR, 미국채 2년·10년)
+
+실행: python scripts/fetch_snapshot.py
+"""
+import csv
+import io
+import json
+import urllib.request
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / "data"
+MONTH_RANGES = [("202512", "202609"), ("202610", "202611")]
+
+ECOS_MONTHLY = {  # 컬럼명: (통계코드, 항목코드)
+    "기준금리": ("722Y001", "0101000"),
+    "콜금리(익일)": ("721Y001", "1010000"),
+    "CD(91일)": ("721Y001", "2010000"),
+    "CP(91일)": ("721Y001", "4020000"),
+    "통안채(91일)": ("721Y001", "6010300"),
+    "통안채 1년": ("721Y001", "6010100"),
+    "국고채 3년": ("721Y001", "5020000"),
+    "국고채 5년": ("721Y001", "5040000"),
+    "국고채 10년": ("721Y001", "5050000"),
+    "산금채 1년": ("721Y001", "6050000"),
+    "회사채 AA- 3년": ("721Y001", "7020000"),
+    "회사채 BBB- 3년": ("721Y001", "7030000"),
+    "원/달러": ("731Y004", "0000001/0000100"),  # 월평균 (0000200은 말일)
+    "KOSPI": ("901Y014", "1070000"),  # 월말 종가
+}
+FRED = {"SOFR": "SOFR", "미국채 10년(%)": "DGS10", "미국채 2년(%)": "DGS2"}
+
+
+def ecos(stat, item, start, end):
+    url = f"https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/{stat}/M/{start}/{end}/{item}"
+    data = json.loads(urllib.request.urlopen(url, timeout=20).read().decode("utf-8"))
+    return {r["TIME"]: float(r["DATA_VALUE"]) for r in data.get("StatisticSearch", {}).get("row", [])}
+
+
+def fred(series_id):
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd=2025-12-01"
+    text = urllib.request.urlopen(url, timeout=20).read().decode("utf-8")
+    return {row[0]: row[1] for row in list(csv.reader(io.StringIO(text)))[1:]}
+
+
+def write(path, columns, table):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["date", *columns])
+        for key in sorted(table):
+            w.writerow([key, *[table[key].get(c, "") for c in columns]])
+    print(f"saved {path} ({len(table)} rows)")
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    monthly = {}
+    for col, (stat, item) in ECOS_MONTHLY.items():
+        for start, end in MONTH_RANGES:
+            for month, value in ecos(stat, item, start, end).items():
+                monthly.setdefault(month, {})[col] = value
+    write(OUT / "kr_monthly.csv", list(ECOS_MONTHLY), monthly)
+
+    daily = {}
+    for col, sid in FRED.items():
+        for day, value in fred(sid).items():
+            daily.setdefault(day, {})[col] = value
+    write(OUT / "us_daily.csv", list(FRED), daily)
+
+
+if __name__ == "__main__":
+    main()

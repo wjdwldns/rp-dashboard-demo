@@ -21,8 +21,8 @@ stat_strip([
 
 left, right = st.columns([3, 2], gap="large")
 with left:
-    st.subheader("주별 공급 규모")
-    supply = (df.dropna(subset=["규모(조원)"])
+    st.subheader("주별 국고채·통안채 입찰 규모")
+    supply = (df[df["구분"].isin(["국고채 입찰", "통안채 입찰"])]
                 .assign(주=lambda d: d["일자"].dt.to_period("W").dt.start_time)
                 .groupby(["주", "구분"], as_index=False)["규모(조원)"].sum())
     bar_chart(supply, "주", "규모(조원)", color="구분", unit="조원")
