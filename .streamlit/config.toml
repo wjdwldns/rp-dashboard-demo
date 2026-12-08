@@ -1,0 +1,20 @@
+[theme]
+base = "dark"
+primaryColor = "#4c9aff"
+backgroundColor = "#0f1216"
+secondaryBackgroundColor = "#171b21"
+textColor = "#e6e8eb"
+borderColor = "#262b33"
+font = "Pretendard Variable, -apple-system, 'Segoe UI', sans-serif"
+headingFont = "Pretendard Variable, -apple-system, 'Segoe UI', sans-serif"
+
+[[theme.fontFaces]]
+family = "Pretendard Variable"
+url = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/woff2/PretendardVariable.woff2"
+weight = "45 920"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
