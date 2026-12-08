@@ -28,7 +28,7 @@ SERIES_COLOR = {
     "국고채 3년": PALETTE[0], "국고채 5년": PALETTE[6], "국고채 10년": PALETTE[7],
     "통안채 1년": PALETTE[4], "산금채 1년": PALETTE[2], "여전채 AA- 3년(추정)": PALETTE[1],
     "회사채 AA- 3년": PALETTE[3], "회사채 BBB- 3년": PALETTE[5],
-    "콜 − 기준금리": PALETTE[0], "KOFR − 기준금리": PALETTE[1],
+    "콜 − 기준금리": PALETTE[0],
     "CD91 − KOFR": PALETTE[3], "CD91 − 기준금리": PALETTE[0], "CD91 − 통안91": PALETTE[4], "CP91 − CD91": PALETTE[2],
     "현재": PALETTE[0], "1개월 전": PALETTE[1], "3개월 전": "#8a919c",
     "원/달러": PALETTE[0], "미국채 10년": PALETTE[7], "미국채 2년": PALETTE[6], "MMF 설정액(조원)": PALETTE[2],

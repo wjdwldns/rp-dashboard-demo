@@ -15,12 +15,9 @@ with left:
     st.subheader("금리 추이")
     line_chart(view, ["기준금리", "콜금리(익일)", "KOFR", "CD(91일)", "통안채(91일)", "CP(91일)"])
 with right:
-    st.subheader("익일물 스프레드")
-    overnight = view.assign(**{
-        "콜 − 기준금리": (view["콜금리(익일)"] - view["기준금리"]) * 100,
-        "KOFR − 기준금리": (view["KOFR"] - view["기준금리"]) * 100,
-    })
-    line_chart(overnight, ["콜 − 기준금리", "KOFR − 기준금리"], "bp")
+    st.subheader("익일물 스프레드 (콜 − 기준금리)")
+    overnight = view.assign(**{"콜 − 기준금리": (view["콜금리(익일)"] - view["기준금리"]) * 100})
+    line_chart(overnight, ["콜 − 기준금리"], "bp")
 
 st.subheader("CD91 스프레드 모니터")
 cd = view["CD(91일)"]
