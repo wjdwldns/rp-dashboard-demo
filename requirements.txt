@@ -1,5 +1,5 @@
-streamlit>=1.40
+streamlit>=1.50
 pandas
 numpy
-plotly
+plotly>=5.19
 feedparser
