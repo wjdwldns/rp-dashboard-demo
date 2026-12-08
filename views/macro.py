@@ -19,7 +19,7 @@ for name in df.columns:
     txt = f"{abs(diff) * 100:.1f}bp" if "%" in name else f"{abs(diff):,.2f}"
     items.append((name, f"{last[name]:,.2f}", diff, txt))
 stat_strip(items)
-st.caption("원/달러·KOSPI는 ECOS 12/07 값, 미국채는 FRED 12/04(현지) 값입니다. 뉴스는 연합뉴스·매일경제 RSS에서 실시간으로 가져옵니다.")
+st.caption("원/달러·KOSPI는 ECOS 12/07 값, 미국채·SOFR는 FRED 12/04(현지) 값입니다. 뉴스는 연합뉴스·매일경제 RSS에서 실시간으로 가져옵니다.")
 
 left, right = st.columns([3, 2], gap="large")
 with left:
@@ -45,5 +45,5 @@ with right:
     st.markdown(f'<ul class="events">{lis}</ul>', unsafe_allow_html=True)
     st.subheader("원/달러")
     line_chart(df.tail(66), ["원/달러"], "원", height=220)
-    st.subheader("미국채 금리")
-    line_chart(df.tail(66).rename(columns=lambda c: c.replace("(%)", "")), ["미국채 10년", "미국채 2년"], height=220)
+    st.subheader("미국 금리")
+    line_chart(df.tail(66).rename(columns=lambda c: c.replace("(%)", "")), ["미국채 10년", "미국채 2년", "SOFR"], height=220)

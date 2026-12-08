@@ -110,7 +110,6 @@ def money_market_rates(days: int = 260) -> pd.DataFrame:
     df["KOFR"] = _over_base(rng, "KOFR", idx, 0.01)
     for name, vol in [("CD(91일)", 0.004), ("통안채(91일)", 0.006), ("CP(91일)", 0.005)]:
         df[name] = _anchored(rng, name, idx, vol)
-    df["SOFR"] = _us(idx, "SOFR")
     return df.round(3)
 
 
@@ -135,6 +134,7 @@ def macro_indicators(days: int = 260) -> pd.DataFrame:
     df["원/달러"] = _anchored(rng, "원/달러", idx, 4.0)
     df["미국채 10년(%)"] = _us(idx, "미국채 10년(%)")
     df["미국채 2년(%)"] = _us(idx, "미국채 2년(%)")
+    df["SOFR(%)"] = _us(idx, "SOFR")
     df["KOSPI"] = _anchored(rng, "KOSPI", idx, 60.0, month_end=True)
     return df.round(2)
 

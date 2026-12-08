@@ -28,7 +28,8 @@ SERIES_COLOR = {
     "국고채 3년": PALETTE[0], "국고채 5년": PALETTE[6], "국고채 10년": PALETTE[7],
     "통안채 1년": PALETTE[4], "산금채 1년": PALETTE[2], "여전채 AA- 3년": PALETTE[1],
     "회사채 AA- 3년": PALETTE[3], "회사채 BBB- 3년": PALETTE[5],
-    "콜 − 기준금리": PALETTE[0], "CP91 − CD91": PALETTE[2], "CD91 − KOFR": PALETTE[3],
+    "콜 − 기준금리": PALETTE[0], "KOFR − 기준금리": PALETTE[1],
+    "CD91 − KOFR": PALETTE[3], "CD91 − 기준금리": PALETTE[0], "CD91 − 통안91": PALETTE[4], "CP91 − CD91": PALETTE[2],
     "현재": PALETTE[0], "1개월 전": PALETTE[1], "3개월 전": "#8a919c",
     "원/달러": PALETTE[0], "미국채 10년": PALETTE[7], "미국채 2년": PALETTE[6], "MMF 설정액(조원)": PALETTE[2],
 }
@@ -68,6 +69,7 @@ h3 { font-size: 1.02rem !important; font-weight: 600 !important; margin-top: 1.4
 .strip > div { padding:.8rem 1rem; border-left:1px solid #232830; min-width:0; }
 .strip > div:first-child { border-left:none; }
 .strip .lbl { color:%(ink2)s; font-size:.78rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.strip .note { color:#6b727d; font-size:.72rem; margin-top:.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .strip .val { color:%(ink)s; font-size:1.45rem; font-weight:600; letter-spacing:-0.01em; margin-top:.15rem;
               font-variant-numeric: tabular-nums; white-space:nowrap; }
 .strip .chg { font-size:.78rem; font-variant-numeric: tabular-nums; margin-top:.1rem; color:%(ink2)s; }
@@ -103,12 +105,13 @@ def page_header(title: str, real: bool = False, live: bool = False):
 
 
 def stat_strip(items: list[tuple]):
-    """items: (라벨, 값 문자열, 변화량 숫자 또는 None, 변화 문자열). 변화량 부호로 빨강/파랑."""
+    """items: (라벨, 값 문자열, 변화량 숫자 또는 None, 변화 문자열[, 보조 설명]). 변화량 부호로 빨강/파랑."""
     cells = []
-    for label, value, diff, diff_txt in items:
+    for label, value, diff, diff_txt, *note in items:
         cls = "" if diff is None or abs(diff) < 1e-9 else ("up" if diff > 0 else "down")
         arrow = {"up": "▲ ", "down": "▼ "}.get(cls, "")
-        cells.append(f'<div><div class="lbl">{label}</div><div class="val">{value}</div>'
+        sub = f'<div class="note">{note[0]}</div>' if note else ""
+        cells.append(f'<div><div class="lbl">{label}</div>{sub}<div class="val">{value}</div>'
                      f'<div class="chg {cls}">{arrow}{diff_txt}</div></div>')
     st.markdown(f'<div class="strip">{"".join(cells)}</div>', unsafe_allow_html=True)
 
