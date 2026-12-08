@@ -53,11 +53,9 @@ stat_strip([
     ("연환산 이자비용 변화", f"{annual_cost:+,.1f}억원", annual_cost, "비용 증가" if annual_cost > 0 else "비용 감소" if annual_cost < 0 else "변화 없음"),
     ("1회 롤오버 기간 비용 변화", f"{period_cost * 10000:+,.0f}만원", None, "약정 기간 기준"),
 ])
-st.caption("가정: 롤오버 대상이 같은 약정일수로 (기존 금리 + 쇼크)에 재조달됨")
 
 st.subheader("MMF 설정액 추이 (RP 매수 수급)")
 line_chart(mmf_aum().to_frame(), ["MMF 설정액(조원)"], "조원", height=260)
-st.caption("금융투자협회 집계 보도(2025년 말 193.4조 → 11/17 291.4조, 사상 최대)를 이은 경로이며, 12월은 연말 법인 자금 유출을 가정했습니다.")
 
 with st.expander("계약 상세"):
     st.dataframe(book, hide_index=True, width="stretch", column_config={

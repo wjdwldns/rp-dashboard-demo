@@ -18,5 +18,7 @@ pages = {
 }
 
 st.sidebar.markdown("**RP 운용 대시보드**")
-st.sidebar.caption("데모 버전 · 시장 지표는 ECOS·FRED 실제 값 기반(12/07), RP 포지션·발행 일정은 실제 수준에 맞춘 샘플입니다")
-st.navigation(pages).run()
+st.sidebar.caption("Demo · 데이터 기준 2026-12-07")
+nav = st.navigation(pages)
+st.sidebar.caption("출처: 한국은행 ECOS · FRED · 금융투자협회 · 연합뉴스/매일경제 RSS")
+nav.run()

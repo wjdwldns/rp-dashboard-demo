@@ -34,4 +34,3 @@ with right:
         hide_index=True, width="stretch", height=360,
         column_config={"규모(조원)": st.column_config.NumberColumn(format="%.1f")},
     )
-st.caption("실데이터 출처: 기재부 국채시장(국고채 발행계획), 한국은행(통안채·RP 운영) 공지")

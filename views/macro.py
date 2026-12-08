@@ -19,7 +19,6 @@ for name in df.columns:
     txt = f"{abs(diff) * 100:.1f}bp" if "%" in name else f"{abs(diff):,.2f}"
     items.append((name, f"{last[name]:,.2f}", diff, txt))
 stat_strip(items)
-st.caption("원/달러·KOSPI는 ECOS 12/07 값, 미국채·SOFR는 FRED 12/04(현지) 값입니다. 뉴스는 연합뉴스·매일경제 RSS에서 실시간으로 가져옵니다.")
 
 left, right = st.columns([3, 2], gap="large")
 with left:

@@ -124,7 +124,7 @@ def sector_yields(days: int = 260) -> pd.DataFrame:
     df["여전채 AA- 3년"] = _anchored(rng, "여전채 AA- 3년", idx, 0.012, anchors=m["국고채 3년"] + 0.70)
     order = ["국고채 3년", "국고채 5년", "국고채 10년", "통안채 1년", "산금채 1년",
              "여전채 AA- 3년", "회사채 AA- 3년", "회사채 BBB- 3년"]
-    return df[order].round(3)
+    return df[order].rename(columns={"여전채 AA- 3년": "여전채 AA- 3년(추정)"}).round(3)
 
 
 def macro_indicators(days: int = 260) -> pd.DataFrame:
