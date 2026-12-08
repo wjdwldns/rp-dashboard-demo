@@ -6,6 +6,8 @@ import plotly.io as pio
 import plotly.express as px
 import streamlit as st
 
+from src.sample_data import AS_OF
+
 PERIODS = {"1M": 22, "3M": 66, "6M": 130, "1Y": 260}
 
 INK = "#e6e8eb"
@@ -21,12 +23,12 @@ PALETTE = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9
 # 같은 지표는 어느 페이지에서든 같은 색을 유지한다
 SERIES_COLOR = {
     "기준금리": "#8a919c",
-    "콜금리(익일)": PALETTE[0], "KOFR": PALETTE[1], "RP(7일)": PALETTE[2],
+    "콜금리(익일)": PALETTE[0], "KOFR": PALETTE[1], "CP(91일)": PALETTE[2],
     "CD(91일)": PALETTE[3], "통안채(91일)": PALETTE[4], "SOFR": PALETTE[6],
     "국고채 3년": PALETTE[0], "국고채 5년": PALETTE[6], "국고채 10년": PALETTE[7],
-    "통안채 1년": PALETTE[4], "은행채 AAA 3년": PALETTE[2], "여전채 AA- 3년": PALETTE[1],
+    "통안채 1년": PALETTE[4], "산금채 1년": PALETTE[2], "여전채 AA- 3년": PALETTE[1],
     "회사채 AA- 3년": PALETTE[3], "회사채 BBB- 3년": PALETTE[5],
-    "콜 − 기준금리": PALETTE[0], "RP7일 − KOFR": PALETTE[2], "CD91 − KOFR": PALETTE[3],
+    "콜 − 기준금리": PALETTE[0], "CP91 − CD91": PALETTE[2], "CD91 − KOFR": PALETTE[3],
     "현재": PALETTE[0], "1개월 전": PALETTE[1], "3개월 전": "#8a919c",
     "원/달러": PALETTE[0], "미국채 10년": PALETTE[7], "미국채 2년": PALETTE[6], "MMF 설정액(조원)": PALETTE[2],
 }
@@ -87,11 +89,17 @@ def apply_style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def page_header(title: str, live: bool = False):
+def page_header(title: str, real: bool = False, live: bool = False):
+    """real: 최근 값이 실제 데이터인 페이지, live: 실시간 뉴스가 있는 페이지."""
     st.title(title)
-    badge = '<span class="pill">샘플 데이터</span>' + (' <span class="pill live">뉴스 실시간</span>' if live else "")
-    st.markdown(f'<div class="page-meta">{badge}<span>기준일 {date.today():%Y-%m-%d}</span></div>',
-                unsafe_allow_html=True)
+    if real:
+        badge = (f'<span class="pill live">실제 값 {AS_OF:%m/%d} 기준</span>'
+                 '<span>최근 10영업일은 ECOS·FRED 실제 값, 그 이전 추이는 샘플</span>')
+    else:
+        badge = f'<span class="pill">샘플 데이터</span><span>기준일 {date.today():%Y-%m-%d}</span>'
+    if live:
+        badge += '<span class="pill live">뉴스 실시간</span>'
+    st.markdown(f'<div class="page-meta">{badge}</div>', unsafe_allow_html=True)
 
 
 def stat_strip(items: list[tuple]):
@@ -111,7 +119,7 @@ def rate_cards(df: pd.DataFrame, cols: list[str]):
     items = []
     for col in cols:
         bp = (last[col] - prev[col]) * 100
-        items.append((col, f"{last[col]:.2f}%", round(bp, 1), f"{abs(bp):.1f}bp"))
+        items.append((col, f"{last[col]:.3f}%", round(bp, 1), f"{abs(bp):.1f}bp"))
     stat_strip(items)
 
 

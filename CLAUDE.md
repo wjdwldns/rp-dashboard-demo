@@ -1,3 +1,8 @@
+# 응답 언어
+
+- 사용자에게 하는 모든 답변, 설명, 요약, 질문은 한국어로 작성한다.
+- 코드, 명령어, 파일 경로, 에러 메시지 원문은 그대로 두되, 그에 대한 설명은 한국어로 한다.
+
 # Karpathy Guidelines
 
 Behavioral guidelines to reduce common LLM coding mistakes, derived from [Andrej Karpathy's observations](https://x.com/karpathy/status/2015883857489522876) on LLM coding pitfalls.

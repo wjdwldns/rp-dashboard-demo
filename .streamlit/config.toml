@@ -10,7 +10,7 @@ headingFont = "Pretendard Variable, -apple-system, 'Segoe UI', sans-serif"
 
 [[theme.fontFaces]]
 family = "Pretendard Variable"
-url = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/woff2/PretendardVariable.woff2"
+url = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/woff2/PretendardVariable.woff2"
 weight = "45 920"
 
 [client]

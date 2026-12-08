@@ -7,17 +7,19 @@ from src.news import fetch_news, is_relevant
 from src.sample_data import TODAY, calendar, macro_indicators
 from src.ui import line_chart, page_header, stat_strip
 
-page_header("매크로 브리핑", live=True)
+page_header("매크로 브리핑", real=True, live=True)
 
 df = macro_indicators()
-last, prev = df.iloc[-1], df.iloc[-2]
+last = df.iloc[-1]
 items = []
 for name in df.columns:
-    diff = last[name] - prev[name]
+    moves = df[name].diff()
+    moves = moves[moves != 0]  # 미발표일(직전값 유지)은 건너뛰고 마지막 실제 변화 사용
+    diff = moves.iloc[-1] if len(moves) else 0.0
     txt = f"{abs(diff) * 100:.1f}bp" if "%" in name else f"{abs(diff):,.2f}"
     items.append((name, f"{last[name]:,.2f}", diff, txt))
 stat_strip(items)
-st.caption("지표는 샘플 데이터이고, 뉴스는 연합뉴스·매일경제 RSS에서 실시간으로 가져옵니다.")
+st.caption("원/달러·KOSPI는 ECOS 12/07 값, 미국채는 FRED 12/04(현지) 값입니다. 뉴스는 연합뉴스·매일경제 RSS에서 실시간으로 가져옵니다.")
 
 left, right = st.columns([3, 2], gap="large")
 with left:

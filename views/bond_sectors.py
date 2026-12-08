@@ -4,37 +4,35 @@ import streamlit as st
 from src.sample_data import sector_yields
 from src.ui import SERIES_COLOR, line_chart, page_header, period_filter, rate_cards, show
 
-page_header("채권 섹터별 금리")
+page_header("채권 섹터별 금리", real=True)
 
 df = sector_yields()
 sectors = list(df.columns)
-rate_cards(df, ["국고채 3년", "통안채 1년", "은행채 AAA 3년", "여전채 AA- 3년", "회사채 AA- 3년"])
+rate_cards(df, ["국고채 3년", "통안채 1년", "산금채 1년", "여전채 AA- 3년", "회사채 AA- 3년"])
 
 view = period_filter(df, "bs_period")
 
 st.subheader("섹터 금리 추이")
 picked = st.multiselect("섹터 선택", sectors, label_visibility="collapsed",
-                        default=["국고채 3년", "통안채 1년", "은행채 AAA 3년", "여전채 AA- 3년", "회사채 AA- 3년"])
+                        default=["국고채 3년", "통안채 1년", "산금채 1년", "여전채 AA- 3년", "회사채 AA- 3년"])
 if picked:
     line_chart(view, picked)
 else:
     st.info("섹터를 하나 이상 선택하세요.")
 
 st.subheader("크레딧 스프레드 (vs 국고채 3년)")
-credit = ["은행채 AAA 3년", "여전채 AA- 3년", "회사채 AA- 3년", "회사채 BBB- 3년"]
+credit = ["여전채 AA- 3년", "회사채 AA- 3년", "회사채 BBB- 3년"]
 spread = view[credit].sub(view["국고채 3년"], axis=0) * 100
-spread.columns = [c.replace(" 3년", "") for c in credit]
 c1, c2 = st.columns([3, 2], gap="large")
 with c1:
-    plot = spread.iloc[:, :3].rename(columns=lambda c: c + " 3년")
-    line_chart(plot, list(plot.columns), "bp")
+    line_chart(spread, credit[:2], "bp")
 with c2:
     table = spread.iloc[-1].to_frame("현재(bp)")
     table["기간 평균"] = spread.mean()
     table["평균 대비"] = table["현재(bp)"] - table["기간 평균"]
     st.dataframe(table, width="stretch", column_config={
         c: st.column_config.NumberColumn(c, format="%+.1f" if c == "평균 대비" else "%.1f") for c in table.columns})
-    st.caption("BBB-는 스프레드 수준이 달라 표로만 표시합니다.")
+    st.caption("BBB-는 스프레드 수준이 달라 표로만 표시합니다. 여전채 AA-는 ECOS에 없어 국고채 3년 + 66bp(12/1 보도)로 추정한 값입니다.")
 
 st.subheader("국고채 커브")
 ktb = df[["통안채 1년", "국고채 3년", "국고채 5년", "국고채 10년"]]
