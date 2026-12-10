@@ -3,7 +3,7 @@
 - data/kr_monthly.csv : ECOS 월평균 (sample 키는 호출당 10건이라 기간을 나눠 받는다)
 - data/us_daily.csv   : FRED 일별 (SOFR, 미국채 2년·10년)
 - data/kr_supply.csv  : ECOS 주요 국공채 발행액·잔액 월별 (191Y001, 십억원)
-- data/kr_daily.csv   : ECOS 일별 MMF(7일)·CMA(수시형)·KOFR (817Y002)
+- data/kr_daily.csv   : ECOS 일별 단기금리 (기준금리 722Y001, 콜·KOFR·CD·통안·CP·MMF·CMA 817Y002)
 
 실행: python scripts/fetch_snapshot.py
 """
@@ -34,8 +34,13 @@ ECOS_MONTHLY = {  # 컬럼명: (통계코드, 항목코드)
     "KOSPI": ("901Y014", "1070000"),  # 월말 종가
 }
 SUPPLY = {"국고채": "0200000", "산금채": "0500000", "통안증권": "0800000"}  # 191Y001 항목1, 항목2: 3=발행액 4=잔액
-KR_DAILY = {"MMF(7일)": "010501000", "CMA(수시형)": "010504000", "KOFR": "010901000"}  # 817Y002
-DAILY_START = date(2025, 12, 1)
+KR_DAILY = {  # 컬럼명: (통계코드, 항목코드)
+    "기준금리": ("722Y001", "0101000"),
+    "콜금리(익일)": ("817Y002", "010101000"), "KOFR": ("817Y002", "010901000"),
+    "CD(91일)": ("817Y002", "010502000"), "통안채(91일)": ("817Y002", "010400000"), "CP(91일)": ("817Y002", "010503000"),
+    "MMF(7일)": ("817Y002", "010501000"), "CMA(수시형)": ("817Y002", "010504000"),
+}
+DAILY_START = date(2025, 11, 1)  # 1Y 차트(260영업일)를 채울 만큼
 FRED = {"SOFR": "SOFR", "미국채 10년(%)": "DGS10", "미국채 2년(%)": "DGS2"}
 
 
@@ -80,8 +85,8 @@ def main():
     daily_kr, d = {}, DAILY_START
     while d <= date.today():  # sample 키는 호출당 10건이라 2주(≤10영업일)씩 나눠 받는다
         e = min(d + timedelta(days=13), date.today())
-        for col, item in KR_DAILY.items():
-            for day, value in ecos("817Y002", item, f"{d:%Y%m%d}", f"{e:%Y%m%d}", "D").items():
+        for col, (stat, item) in KR_DAILY.items():
+            for day, value in ecos(stat, item, f"{d:%Y%m%d}", f"{e:%Y%m%d}", "D").items():
                 daily_kr.setdefault(f"{day[:4]}-{day[4:6]}-{day[6:]}", {})[col] = value
         d = e + timedelta(days=1)
     write(OUT / "kr_daily.csv", list(KR_DAILY), daily_kr)

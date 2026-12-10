@@ -1,13 +1,12 @@
 import pandas as pd
 import streamlit as st
 
-from src.sample_data import _base_rate, bond_supply, mmf_rates
+from src.sample_data import bond_supply, mmf_rates
 from src.ui import bar_chart, line_chart, page_header, period_filter, rate_cards, stat_strip
 
 page_header("RP·단기자금 수급", real=True, detail="ECOS 일별·월별 실제 값")
 
 rates = mmf_rates()
-rates["기준금리"] = _base_rate(rates.index)
 supply = bond_supply()
 
 # 채권마다 공표 시점이 달라(국고채는 두세 달 늦음) 각자의 마지막 값과 그 전월을 비교한다
