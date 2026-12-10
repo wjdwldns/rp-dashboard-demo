@@ -6,7 +6,7 @@ import plotly.io as pio
 import plotly.express as px
 import streamlit as st
 
-from src.sample_data import AS_OF
+from src.sample_data import as_of
 
 PERIODS = {"1M": 22, "3M": 66, "6M": 130, "1Y": 260}
 
@@ -94,7 +94,9 @@ def page_header(title: str, real: bool = False, live: bool = False):
     """real: 최근 값이 실제 데이터인 페이지, live: 실시간 뉴스가 있는 페이지."""
     st.title(title)
     if real:
-        badge = (f'<span class="pill live">실제 값 {AS_OF:%m/%d} 기준</span>'
+        d, is_live = as_of()
+        badge = (f'<span class="pill live">ECOS·FRED 실시간 {d:%m/%d} 기준</span>' if is_live else
+                 f'<span class="pill live">실제 값 {d:%m/%d} 기준</span>'
                  '<span>최근 10영업일 실제 일별 값 · 이전은 실제 월평균 기반</span>')
     else:
         badge = f'<span class="pill">샘플 데이터</span><span>기준일 {date.today():%Y-%m-%d}</span>'
