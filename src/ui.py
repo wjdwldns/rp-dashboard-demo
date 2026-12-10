@@ -29,7 +29,8 @@ SERIES_COLOR = {
     "콜 − 기준금리": PALETTE[0],
     "CD91 − KOFR": PALETTE[3], "CD91 − 기준금리": PALETTE[0], "CD91 − 통안91": PALETTE[4], "CP91 − CD91": PALETTE[2],
     "현재": PALETTE[0], "1개월 전": PALETTE[1], "3개월 전": "#8a919c",
-    "원/달러": PALETTE[0], "미국채 10년": PALETTE[7], "미국채 2년": PALETTE[6], "MMF 설정액(조원)": PALETTE[2],
+    "원/달러": PALETTE[0], "미국채 10년": PALETTE[7], "미국채 2년": PALETTE[6], "MMF(7일)": PALETTE[2], "CMA(수시형)": PALETTE[3],
+    "국고채": PALETTE[0], "산금채": PALETTE[2], "통안증권": PALETTE[4],
     "기관 RP": PALETTE[0], "대고객 RP 수시형": PALETTE[1], "대고객 RP 약정형": PALETTE[2],
     "담보 제공": PALETTE[0], "가용": "#4a525e",
 }
@@ -93,14 +94,14 @@ def apply_style():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def page_header(title: str, real: bool = False, live: bool = False):
+def page_header(title: str, real: bool = False, live: bool = False, detail: str | None = None):
     """real: 최근 값이 실제 데이터인 페이지, live: 실시간 뉴스가 있는 페이지."""
     st.title(title)
     if real:
         d, is_live = as_of()
         badge = (f'<span class="pill live">ECOS·FRED 실시간 {d:%m/%d} 기준</span>' if is_live else
                  f'<span class="pill live">실제 값 {d:%m/%d} 기준</span>'
-                 f'<span>최근 {len(REAL_DATES)}영업일 실제 일별 값 · 이전은 실제 월평균 기반</span>')
+                 f'<span>{detail or f"최근 {len(REAL_DATES)}영업일 실제 일별 값 · 이전은 실제 월평균 기반"}</span>')
     else:
         badge = f'<span class="pill">샘플 데이터</span><span>기준일 {TODAY:%Y-%m-%d}</span>'
     if live:

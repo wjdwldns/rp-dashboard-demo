@@ -30,12 +30,15 @@ MARKET_RATES = {
     "산금채 1년": ["산금채(1년)"],
     "회사채 AA- 3년": ["회사채(3년,AA-)"],
     "회사채 BBB- 3년": ["회사채(3년,BBB-)"],
+    "MMF(7일)": ["MMF(7일)"],
+    "CMA(수시형)": ["CMA(수시형)"],
 }
 ECOS_SINGLE = {  # 컬럼명: (통계코드, 항목코드)
     "기준금리": ("722Y001", "0101000"),
     "원/달러": ("731Y001", "0000001"),  # 매매기준율
     "KOSPI": ("802Y001", "0001000"),
 }
+SUPPLY = {"국고채": "0200000", "산금채": "0500000", "통안증권": "0800000"}  # 191Y001 월별, 항목2: 3=발행액 4=잔액
 FRED = {"SOFR": "SOFR", "미국채 10년(%)": "DGS10", "미국채 2년(%)": "DGS2"}
 
 
@@ -53,8 +56,8 @@ def _get_json(url: str) -> dict:
         return json.loads(r.read().decode("utf-8"))
 
 
-def _ecos_rows(key: str, stat: str, start: str, end: str, item: str = "") -> list[dict]:
-    url = f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/{stat}/D/{start}/{end}"
+def _ecos_rows(key: str, stat: str, start: str, end: str, item: str = "", cycle: str = "D") -> list[dict]:
+    url = f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/100000/{stat}/{cycle}/{start}/{end}"
     data = _get_json(url + (f"/{item}" if item else ""))
     if "StatisticSearch" not in data:  # 오류 시 {"RESULT": {"CODE": ..., "MESSAGE": ...}}
         raise RuntimeError(f"ECOS {stat}: {data.get('RESULT', data)}")
@@ -91,6 +94,18 @@ def _kr(key: str) -> pd.DataFrame:
     return df.sort_index()
 
 
+@st.cache_data(ttl=TTL, show_spinner="ECOS 발행 통계 불러오는 중…")
+def _supply(key: str) -> pd.DataFrame:
+    end = date.today()
+    start = (end - timedelta(days=LOOKBACK_DAYS)).strftime("%Y%m")
+    cols = {}
+    for name, item in SUPPLY.items():
+        for code, kind in [("3", "발행액"), ("4", "잔액")]:
+            rows = _ecos_rows(key, "191Y001", start, end.strftime("%Y%m"), f"{item}/{code}", cycle="M")
+            cols[f"{name} {kind}"] = pd.Series({pd.Timestamp(r["TIME"] + "01"): r["DATA_VALUE"] for r in rows})
+    return pd.DataFrame(cols).apply(pd.to_numeric, errors="coerce").sort_index()
+
+
 @st.cache_data(ttl=TTL, show_spinner="FRED 데이터 불러오는 중…")
 def _us(key: str) -> pd.DataFrame:
     start = (date.today() - timedelta(days=LOOKBACK_DAYS)).isoformat()
@@ -120,3 +135,13 @@ def us_daily() -> pd.DataFrame | None:
     except Exception:
         return None
     return df if df is not None and not df.empty else None
+
+
+@st.cache_data(ttl=RETRY, show_spinner=False)  # 실패(None)도 10분간 기억해 매번 재시도하지 않는다
+def kr_supply() -> pd.DataFrame | None:
+    key = _key("ECOS_API_KEY")
+    try:
+        df = _supply(key) if key else None
+    except Exception:
+        return None
+    return df if df is not None and not df.dropna(how="all").empty else None

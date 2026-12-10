@@ -298,19 +298,22 @@ def rp_book(on: pd.Timestamp | None = None, contracts: pd.DataFrame | None = Non
     return df.sort_values("만기일").reset_index(drop=True)
 
 
-def mmf_aum(days: int = 260) -> pd.Series:
-    """MMF 설정액(조원). 금융투자협회 보도 수치를 잇고 일별 흔들림은 샘플.
-    2025년 말 193.4조, 5월 중순 약 250조, 10월 말 263.1조, 11/17 291.4조. 12월은 연말 법인 자금 유출 가정."""
-    rng = np.random.default_rng(5)
-    idx = _bdays(days)
-    pts = pd.Series({
-        pd.Timestamp("2025-12-10"): 205.0, pd.Timestamp("2025-12-31"): 193.4,
-        pd.Timestamp("2026-05-15"): 250.0, pd.Timestamp("2026-10-30"): 263.1,
-        pd.Timestamp("2026-11-17"): 291.4, AS_OF: 284.0,
-    })
-    path = np.interp(idx.asi8, pts.index.asi8, pts.to_numpy())
-    noise = _noise(rng, len(idx), 1.2, 0.85)
-    return pd.Series(path + noise, index=idx, name="MMF 설정액(조원)").round(1)
+def mmf_rates() -> pd.DataFrame:
+    """MMF(7일)·CMA(수시형) 수익률과 KOFR 일별 실제 값 (ECOS 817Y002). 키가 있으면 실시간, 없으면 스냅샷."""
+    cols = ["MMF(7일)", "CMA(수시형)", "KOFR"]
+    kr = _live_kr()
+    if kr is not None and set(cols) <= set(kr.columns):
+        return kr[cols].dropna()
+    return pd.read_csv(DATA / "kr_daily.csv", parse_dates=["date"]).set_index("date")[cols].dropna()
+
+
+def bond_supply() -> pd.DataFrame:
+    """국고채·산금채·통안증권 월 발행액·월말 잔액 (조원, ECOS 191Y001 실제 값). 채권마다 공표 시점이 달라 끝이 다르다."""
+    df = live.kr_supply()
+    if df is None:
+        df = pd.read_csv(DATA / "kr_supply.csv", dtype={"date": str})
+        df = df.set_index(pd.to_datetime(df.pop("date"), format="%Y%m"))
+    return (df / 1000).round(2)
 
 
 COLLATERAL_MARGIN = 1.05  # RP 매도금액 대비 담보 제공 비율 (105% 가정)

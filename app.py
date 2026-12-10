@@ -12,6 +12,7 @@ pages = {
     ],
     "시장": [
         st.Page("views/money_market.py", title="단기자금시장", icon=":material/water_drop:"),
+        st.Page("views/funding_supply.py", title="RP·단기자금 수급", icon=":material/swap_horiz:"),
         st.Page("views/bond_sectors.py", title="채권 섹터별 금리", icon=":material/stacked_line_chart:"),
         st.Page("views/macro.py", title="매크로·일정", icon=":material/public:"),
     ],

@@ -2,6 +2,8 @@
 
 - data/kr_monthly.csv : ECOS 월평균 (sample 키는 호출당 10건이라 기간을 나눠 받는다)
 - data/us_daily.csv   : FRED 일별 (SOFR, 미국채 2년·10년)
+- data/kr_supply.csv  : ECOS 주요 국공채 발행액·잔액 월별 (191Y001, 십억원)
+- data/kr_daily.csv   : ECOS 일별 MMF(7일)·CMA(수시형)·KOFR (817Y002)
 
 실행: python scripts/fetch_snapshot.py
 """
@@ -9,6 +11,7 @@ import csv
 import io
 import json
 import urllib.request
+from datetime import date, timedelta
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "data"
@@ -30,11 +33,14 @@ ECOS_MONTHLY = {  # 컬럼명: (통계코드, 항목코드)
     "원/달러": ("731Y004", "0000001/0000100"),  # 월평균 (0000200은 말일)
     "KOSPI": ("901Y014", "1070000"),  # 월말 종가
 }
+SUPPLY = {"국고채": "0200000", "산금채": "0500000", "통안증권": "0800000"}  # 191Y001 항목1, 항목2: 3=발행액 4=잔액
+KR_DAILY = {"MMF(7일)": "010501000", "CMA(수시형)": "010504000", "KOFR": "010901000"}  # 817Y002
+DAILY_START = date(2025, 12, 1)
 FRED = {"SOFR": "SOFR", "미국채 10년(%)": "DGS10", "미국채 2년(%)": "DGS2"}
 
 
-def ecos(stat, item, start, end):
-    url = f"https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/{stat}/M/{start}/{end}/{item}"
+def ecos(stat, item, start, end, cycle="M"):
+    url = f"https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/{stat}/{cycle}/{start}/{end}/{item}"
     data = json.loads(urllib.request.urlopen(url, timeout=20).read().decode("utf-8"))
     return {r["TIME"]: float(r["DATA_VALUE"]) for r in data.get("StatisticSearch", {}).get("row", [])}
 
@@ -62,6 +68,23 @@ def main():
             for month, value in ecos(stat, item, start, end).items():
                 monthly.setdefault(month, {})[col] = value
     write(OUT / "kr_monthly.csv", list(ECOS_MONTHLY), monthly)
+
+    supply = {}
+    for name, item in SUPPLY.items():
+        for code, kind in [("3", "발행액"), ("4", "잔액")]:
+            for start, end in MONTH_RANGES:
+                for month, value in ecos("191Y001", f"{item}/{code}", start, end).items():
+                    supply.setdefault(month, {})[f"{name} {kind}"] = value
+    write(OUT / "kr_supply.csv", [f"{n} {k}" for n in SUPPLY for k in ("발행액", "잔액")], supply)
+
+    daily_kr, d = {}, DAILY_START
+    while d <= date.today():  # sample 키는 호출당 10건이라 2주(≤10영업일)씩 나눠 받는다
+        e = min(d + timedelta(days=13), date.today())
+        for col, item in KR_DAILY.items():
+            for day, value in ecos("817Y002", item, f"{d:%Y%m%d}", f"{e:%Y%m%d}", "D").items():
+                daily_kr.setdefault(f"{day[:4]}-{day[4:6]}-{day[6:]}", {})[col] = value
+        d = e + timedelta(days=1)
+    write(OUT / "kr_daily.csv", list(KR_DAILY), daily_kr)
 
     daily = {}
     for col, sid in FRED.items():

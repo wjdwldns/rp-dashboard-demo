@@ -1,6 +1,6 @@
 import streamlit as st
 
-from src.sample_data import mmf_aum, money_market_rates
+from src.sample_data import money_market_rates
 from src.ui import line_chart, page_header, period_filter, rate_cards, stat_strip
 
 page_header("단기자금시장", real=True)
@@ -33,6 +33,3 @@ for name, s in spreads.items():
     items.append((name, f"{s.iloc[-1]:.0f}bp", chg, f"{abs(chg):.0f}bp (기간 중)"))
 stat_strip(items)
 line_chart(view.assign(**spreads), list(spreads), "bp", height=300)
-
-st.subheader("MMF 설정액 (RP 매수 수급)")
-line_chart(mmf_aum().loc[view.index[0]:].to_frame(), ["MMF 설정액(조원)"], "조원", height=260)
