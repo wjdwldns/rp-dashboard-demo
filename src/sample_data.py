@@ -230,43 +230,71 @@ def _next_bday(d: pd.Timestamp, n: int) -> pd.Timestamp:
 TODAY = _next_bday(pd.Timestamp(date.today()), 0)  # 주말·휴장일에 열면 다음 영업일 기준으로 본다
 
 
-def rp_book() -> pd.DataFrame:
-    """RP 매도(조달) 계약 북 (가상). 금액 단위: 억원.
+def prev_bday(d: pd.Timestamp) -> pd.Timestamp:
+    """d 직전 영업일 (주말·휴장일 건너뜀)."""
+    p = d - pd.Timedelta(days=1)
+    while p.weekday() >= 5 or p in KR_HOLIDAYS:
+        p -= pd.Timedelta(days=1)
+    return p
 
-    기관 RP: 1일물 위주, 금리는 KOFR~CD91 사이 기간 구조.
-    대고객 RP: 수시형(1일)과 약정형(30~180일), 금리는 기관보다 낮음.
-    모든 계약은 오늘 살아 있는 계약이다 (체결일 ≤ 오늘 < 만기일).
+
+INST = [("MMF", 14), ("은행신탁", 8), ("연기금", 5), ("보험사", 4), ("증권사", 5)]  # 상대방, 상대 규모
+INST_TERM = {7: 1.2, 14: 0.15, 30: 0.33}            # 기관 기간물: 약정일수 → 하루 평균 신규 건수
+RETAIL_TERM = {30: (0.29, -0.40), 60: (0.10, -0.33), 91: (0.09, -0.25), 180: (0.024, -0.15)}  # (건수, 기준금리 대비)
+LOOKBACK = 200  # 180일물까지 담으려면 이만큼 거슬러 생성
+
+
+def rp_contracts() -> pd.DataFrame:
+    """RP 매도(조달) 체결 내역 (가상). 금액 단위: 억원.
+
+    날짜마다 고정 시드로 만들어 어느 날의 북이든 같은 계약으로 재현된다 (전일 대비 비교용).
+    - 1일물(기관·대고객 수시형): 상대방별 슬롯이 매 영업일 금액만 바뀌어 롤오버
+    - 기간물: 약정일수별로 하루 평균 건수만큼 신규 체결
+    금리는 체결일의 KOFR·CD91·기준금리 수준에 맞춘다.
     """
+    mm = money_market_rates()
+    days = [d for d in pd.bdate_range(TODAY - pd.Timedelta(days=LOOKBACK), TODAY) if d not in KR_HOLIDAYS]
+    mm = mm.reindex(mm.index.union(days)).ffill().bfill().loc[days]
+
     rng = np.random.default_rng(4)
-    kofr, cd91 = REAL["KOFR"][-1], REAL["CD(91일)"][-1]
-    base = _base_rate(REAL_DATES[-1:])[0]
+    w = np.array([n for _, n in INST], float) / sum(n for _, n in INST)
+    inst_coll = (["국고채", "통안채", "은행채", "특수채"], [0.45, 0.25, 0.2, 0.1])
+    retail_coll = (["국고채", "통안채", "은행채", "여전채", "회사채"], [0.2, 0.15, 0.3, 0.15, 0.2])
+    slots = [(cp, "기관 RP", rng.choice(inst_coll[0], p=inst_coll[1]), float(rng.lognormal(np.log(800), 0.5)))
+             for cp, n in INST for _ in range(round(n * 6 / 11))]
+    slots += [("개인(대고객)", "대고객 RP 수시형", rng.choice(retail_coll[0], p=retail_coll[1]), float(rng.lognormal(np.log(150), 0.6)))
+              for _ in range(6)]
+
     rows = []
+    for d in days:
+        r = np.random.default_rng(int(f"{d:%Y%m%d}"))
+        kofr, cd91, base = mm.at[d, "KOFR"], mm.at[d, "CD(91일)"], mm.at[d, "기준금리"]
+        inst_rate = lambda t: kofr + (cd91 - kofr + 0.03) * np.sqrt(t / 91) + r.normal(0, 0.01)
+        for cp, kind, coll, amt in slots:
+            rate = inst_rate(1) if kind == "기관 RP" else base - 0.60 + r.normal(0, 0.02)
+            rows.append((cp, kind, coll, amt * r.lognormal(0, 0.12), 1, rate, d))
+        for t, lam in INST_TERM.items():
+            for _ in range(r.poisson(lam)):
+                cp = INST[r.choice(len(INST), p=w)][0]
+                rows.append((cp, "기관 RP", r.choice(inst_coll[0], p=inst_coll[1]), r.lognormal(np.log(500), 0.5), t, inst_rate(t), d))
+        for t, (lam, adj) in RETAIL_TERM.items():
+            for _ in range(r.poisson(lam)):
+                rows.append(("개인(대고객)", "대고객 RP 약정형", r.choice(retail_coll[0], p=retail_coll[1]), r.lognormal(np.log(150), 0.6),
+                             t, base + adj + r.normal(0, 0.02), d))
 
-    inst = [("MMF", 14), ("은행신탁", 8), ("연기금", 5), ("보험사", 4), ("증권사", 5)]
-    inst_tenor = ([1] * 6 + [7] * 3 + [14, 30])
-    for cp, n in inst:
-        for _ in range(n):
-            t = int(rng.choice(inst_tenor))
-            amt = float(np.round(rng.lognormal(np.log(800 if t == 1 else 500), 0.5), -1))
-            rate = kofr + (cd91 - kofr + 0.03) * np.sqrt(t / 91) + rng.normal(0, 0.01)
-            coll = rng.choice(["국고채", "통안채", "은행채", "특수채"], p=[0.45, 0.25, 0.2, 0.1])
-            rows.append((cp, "기관 RP", coll, amt, t, rate))
-
-    retail = [(1, 6, -0.60), (30, 6, -0.40), (60, 4, -0.33), (91, 6, -0.25), (180, 3, -0.15)]
-    for t, n, adj in retail:
-        for _ in range(n):
-            amt = float(np.round(rng.lognormal(np.log(150), 0.6), -1))
-            coll = rng.choice(["국고채", "통안채", "은행채", "여전채", "회사채"], p=[0.2, 0.15, 0.3, 0.15, 0.2])
-            rows.append(("개인(대고객)", "대고객 RP " + ("수시형" if t == 1 else "약정형"),
-                         coll, amt, t, base + adj + rng.normal(0, 0.02)))
-
-    df = pd.DataFrame(rows, columns=["상대방", "구분", "담보", "금액(억원)", "약정일수", "금리(%)"])
-    elapsed = [int(rng.integers(0, t)) if t > 1 else 0 for t in df["약정일수"]]
-    df["체결일"] = [TODAY - pd.Timedelta(days=e) for e in elapsed]
-    df["만기일"] = [_next_bday(s, t) for s, t in zip(df["체결일"], df["약정일수"])]
-    df = df[df["만기일"] > TODAY]
+    df = pd.DataFrame(rows, columns=["상대방", "구분", "담보", "금액(억원)", "약정일수", "금리(%)", "체결일"])
+    df["금액(억원)"] = df["금액(억원)"].round(-1)
     df["금리(%)"] = df["금리(%)"].round(3)
-    df["잔존일수"] = (df["만기일"] - TODAY).dt.days
+    df["만기일"] = [_next_bday(s, t) for s, t in zip(df["체결일"], df["약정일수"])]
+    return df
+
+
+def rp_book(on: pd.Timestamp | None = None, contracts: pd.DataFrame | None = None) -> pd.DataFrame:
+    """on(기본: 오늘) 장 마감 기준 살아 있는 계약 (체결일 ≤ on < 만기일)."""
+    on = TODAY if on is None else on
+    c = rp_contracts() if contracts is None else contracts
+    df = c[(c["체결일"] <= on) & (c["만기일"] > on)].copy()
+    df["잔존일수"] = (df["만기일"] - on).dt.days
     return df.sort_values("만기일").reset_index(drop=True)
 
 

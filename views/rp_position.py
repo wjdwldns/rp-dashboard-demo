@@ -1,15 +1,21 @@
 import pandas as pd
 import streamlit as st
 
-from src.sample_data import TODAY, calendar, collateral, money_market_rates, rp_book
+from src.sample_data import TODAY, calendar, collateral, money_market_rates, prev_bday, rp_book, rp_contracts
 from src.ui import bar_chart, event_list, hbar, md_wd, page_header, stat_strip
 
 page_header("RP 운용 현황")
 
-book = rp_book()
+contracts = rp_contracts()
+book = rp_book(contracts=contracts)
+prev = prev_bday(TODAY)
+book_prev = rp_book(prev, contracts)
+matured = contracts[(contracts["만기일"] > prev) & (contracts["만기일"] <= TODAY)]
+new = contracts[(contracts["체결일"] > prev) & (contracts["체결일"] <= TODAY)]
 coll = collateral(book)
 amt = book["금액(억원)"]
 total = amt.sum()
+chg = total - book_prev["금액(억원)"].sum()
 jo = lambda v: f"{v / 10000:,.2f}조원"
 
 next_day = book["만기일"].min()
@@ -23,13 +29,42 @@ kofr = money_market_rates()["KOFR"].iloc[-1]  # 시장 페이지와 같은 경�
 free = coll["가용"].sum()
 
 stat_strip([
-    ("RP 매도 잔고", jo(total), None, f"{len(book)}건"),
+    ("RP 매도 잔고", jo(total), chg, f"{abs(chg):,.0f}억원 (전일 대비)"),
     (f"{next_day:%m/%d} 만기 도래", jo(due_next), None, f"잔고의 {due_next / total:.0%}"),
     ("7일 내 만기", jo(due7), None, f"잔고의 {due7 / total:.0%}"),
     ("연말 넘는 조달", jo(across), None, f"잔고의 {across / total:.0%}"),
     ("기관 RP 가중금리", f"{inst_rate:.3f}%", None, f"KOFR 대비 {(inst_rate - kofr) * 100:+.1f}bp"),
     ("담보 가용", jo(free), None, f"보유의 {free / coll['보유'].sum():.0%}"),
 ])
+
+left, right = st.columns([3, 2], gap="large")
+with left:
+    st.subheader(f"전일 대비 ({prev:%m/%d} → {TODAY:%m/%d})")
+    by = st.segmented_control("기준", ["구분", "상대방", "담보"], default="구분", key="flow_by",
+                              label_visibility="collapsed") or "구분"
+    s_ = lambda df: df.groupby(by)["금액(억원)"].sum()
+    flow = pd.DataFrame({"전일 잔고": s_(book_prev), "만기 상환": s_(matured), "신규 체결": s_(new),
+                         "오늘 잔고": s_(book)}).fillna(0)
+    flow["증감"] = flow["오늘 잔고"] - flow["전일 잔고"]
+    flow = flow.sort_values("오늘 잔고", ascending=False)
+    flow.loc["합계"] = flow.sum()
+    st.dataframe(flow, width="stretch", height=35 * (len(flow) + 1) + 3, column_config={
+        **{c: st.column_config.NumberColumn(format="%,.0f") for c in flow.columns},
+        "증감": st.column_config.NumberColumn(format="%+,.0f"),
+    })
+with right:
+    st.subheader("기간물 신규·만기")
+    term = pd.concat([new.assign(내역="신규"), matured.assign(내역="만기")])
+    term = term[term["약정일수"] > 1].sort_values(["내역", "금액(억원)"], ascending=[False, False])
+    if term.empty:
+        st.markdown('<div class="page-meta">오늘 1일물 외 신규·만기 없음</div>', unsafe_allow_html=True)
+    else:
+        st.dataframe(
+            term.assign(약정=term["약정일수"].map(lambda d: f"{d}일"))[["내역", "상대방", "구분", "약정", "금액(억원)", "금리(%)"]],
+            hide_index=True, width="stretch", column_config={
+                "금액(억원)": st.column_config.NumberColumn(format="%,.0f"),
+                "금리(%)": st.column_config.NumberColumn(format="%.3f"),
+            })
 
 left, right = st.columns([3, 2], gap="large")
 with left:
