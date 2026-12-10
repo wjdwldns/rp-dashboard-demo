@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from src.sample_data import REAL, TODAY, calendar, collateral, rp_book
+from src.sample_data import TODAY, calendar, collateral, money_market_rates, rp_book
 from src.ui import bar_chart, event_list, hbar, md_wd, page_header, stat_strip
 
 page_header("RP 운용 현황")
@@ -19,7 +19,7 @@ year_end = pd.Timestamp(year=TODAY.year, month=12, day=31)
 across = amt[book["만기일"] > year_end].sum()
 inst = book[book["구분"] == "기관 RP"]
 inst_rate = (inst["금리(%)"] * inst["금액(억원)"]).sum() / inst["금액(억원)"].sum()
-kofr = REAL["KOFR"][-1]
+kofr = money_market_rates()["KOFR"].iloc[-1]  # 시장 페이지와 같은 경로 (실시간 키가 있으면 실시간 값)
 free = coll["가용"].sum()
 
 stat_strip([

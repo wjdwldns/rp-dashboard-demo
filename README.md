@@ -2,6 +2,8 @@
 
 증권사 RP 운용 데스크가 매일 보는 단기자금시장·채권 금리·조달 포지션을 한 화면에 모은 Streamlit 대시보드입니다.
 
+배포: https://rp-dashboard-demo-kyyagseo8rzwbb9vtxfkdg.streamlit.app/
+
 ## 화면 구성
 
 | 그룹 | 페이지 | 내용 |
@@ -13,7 +15,7 @@
 
 ## 데이터
 
-시장 데이터 기준일은 2026-12-09(종가)입니다. 운용(RP 계약 북) 기준일은 앱을 연 날의 영업일입니다.
+ECOS·FRED API 키가 있으면 국내 금리·환율·KOSPI와 미국 지표를 **실시간 일별 값**으로 불러옵니다(6시간 캐시). 키가 없거나 호출이 실패하면 아래 스냅샷(시장 기준일 2026-12-09 종가)으로 대체합니다. 운용(RP 계약 북) 기준일은 앱을 연 날의 영업일입니다.
 
 | 구분 | 출처 | 비고 |
 |---|---|---|
@@ -33,6 +35,13 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+API 키 설정 (선택). 로컬은 `.streamlit/secrets.toml`(git에 올라가지 않음), Streamlit Cloud는 앱 Settings → Secrets에 같은 내용을 넣습니다. 환경변수로 줘도 됩니다.
+
+```toml
+ECOS_API_KEY = "발급받은 키"
+FRED_API_KEY = "발급받은 키"
+```
+
 시장 데이터 스냅샷 갱신 (API 키 불필요):
 
 ```bash
@@ -44,7 +53,8 @@ python scripts/fetch_snapshot.py
 ```
 app.py                     # 페이지 라우팅, 공통 스타일
 views/                     # 페이지별 화면
-src/sample_data.py         # 데이터 로딩·생성 (API 연동 시 이 파일만 교체)
+src/sample_data.py         # 데이터 로딩·생성 (실시간 값이 있으면 덮어씀)
+src/live.py                # ECOS·FRED 실시간 조회
 src/news.py                # 뉴스 RSS 수집·필터
 src/ui.py                  # 지표 스트립, 차트 테마
 scripts/fetch_snapshot.py  # ECOS·FRED 스냅샷 수집

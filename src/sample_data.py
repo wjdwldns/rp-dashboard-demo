@@ -5,12 +5,15 @@
 - 미국 지표(SOFR·미국채): FRED 실제 일별 값 (data/us_daily.csv)
 - RP 계약 북·발행 일정·MMF 일별 경로: 실제 수준에 맞춘 샘플
 데이터 갱신: python scripts/fetch_snapshot.py
+ECOS·FRED 키가 있으면(src/live.py) 해당 컬럼은 실시간 일별 값으로 바꾸고, 나머지만 위 방식으로 채운다.
 """
 from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from src import live
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 AS_OF = pd.Timestamp("2026-12-09")  # 실제 일별 값 기준일
@@ -97,8 +100,30 @@ def _over_base(rng, name: str, idx: pd.DatetimeIndex, vol: float) -> np.ndarray:
 
 
 def _us(idx: pd.DatetimeIndex, col: str) -> np.ndarray:
-    us = pd.read_csv(DATA / "us_daily.csv", parse_dates=["date"]).set_index("date")[col]
+    us = live.us_daily()
+    if us is None:
+        us = pd.read_csv(DATA / "us_daily.csv", parse_dates=["date"]).set_index("date")
+    us = us[col].dropna()
     return us.reindex(us.index.union(idx)).ffill().bfill().reindex(idx).to_numpy()
+
+
+def as_of() -> tuple[pd.Timestamp, bool]:
+    """(국내 데이터 기준일, 실시간 여부)."""
+    kr = live.kr_daily()
+    return (kr.index[-1], True) if kr is not None else (AS_OF, False)
+
+
+def _apply_live(df: pd.DataFrame, days: int) -> pd.DataFrame:
+    """ECOS 실시간 값이 있으면 그 날짜축으로 옮기고, 받은 컬럼은 실제 값으로 바꾼다. 못 받은 컬럼은 샘플을 이어 쓴다."""
+    kr = live.kr_daily()
+    if kr is None:
+        return df
+    idx = kr.index[-days:]
+    out = df.reindex(df.index.union(idx)).ffill().bfill().reindex(idx)
+    for c in df.columns:
+        if c in kr and kr[c].notna().any():
+            out[c] = kr[c].ffill().reindex(idx)
+    return out
 
 
 def money_market_rates(days: int = 260) -> pd.DataFrame:
@@ -110,7 +135,7 @@ def money_market_rates(days: int = 260) -> pd.DataFrame:
     df["KOFR"] = _over_base(rng, "KOFR", idx, 0.01)
     for name, vol in [("CD(91일)", 0.004), ("통안채(91일)", 0.006), ("CP(91일)", 0.005)]:
         df[name] = _anchored(rng, name, idx, vol)
-    return df.round(3)
+    return _apply_live(df, days).round(3)
 
 
 def sector_yields(days: int = 260) -> pd.DataFrame:
@@ -122,6 +147,9 @@ def sector_yields(days: int = 260) -> pd.DataFrame:
                       ("산금채 1년", 0.009), ("회사채 AA- 3년", 0.012), ("회사채 BBB- 3년", 0.012)]:
         df[name] = _anchored(rng, name, idx, vol)
     df["여전채 AA- 3년"] = _anchored(rng, "여전채 AA- 3년", idx, 0.012, anchors=m["국고채 3년"] + 0.70)
+    df = _apply_live(df, days)
+    if (kr := live.kr_daily()) is not None and "국고채 3년" in kr:
+        df["여전채 AA- 3년"] = df["국고채 3년"] + CARD_SPREAD
     order = ["국고채 3년", "국고채 5년", "국고채 10년", "통안채 1년", "산금채 1년",
              "여전채 AA- 3년", "회사채 AA- 3년", "회사채 BBB- 3년"]
     return df[order].rename(columns={"여전채 AA- 3년": "여전채 AA- 3년(추정)"}).round(3)
@@ -132,11 +160,13 @@ def macro_indicators(days: int = 260) -> pd.DataFrame:
     idx = _bdays(days)
     df = pd.DataFrame(index=idx)
     df["원/달러"] = _anchored(rng, "원/달러", idx, 4.0)
+    df["KOSPI"] = _anchored(rng, "KOSPI", idx, 60.0, month_end=True)
+    df = _apply_live(df, days)
+    idx = df.index
     df["미국채 10년(%)"] = _us(idx, "미국채 10년(%)")
     df["미국채 2년(%)"] = _us(idx, "미국채 2년(%)")
     df["SOFR(%)"] = _us(idx, "SOFR")
-    df["KOSPI"] = _anchored(rng, "KOSPI", idx, 60.0, month_end=True)
-    return df.round(2)
+    return df[["원/달러", "미국채 10년(%)", "미국채 2년(%)", "SOFR(%)", "KOSPI"]].round(2)
 
 
 def calendar(days_ahead: int = 30) -> pd.DataFrame:
