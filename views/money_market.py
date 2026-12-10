@@ -3,7 +3,7 @@ import streamlit as st
 from src.sample_data import money_market_rates
 from src.ui import line_chart, page_header, period_filter, rate_cards, stat_strip
 
-page_header("단기자금시장", real=True, detail="ECOS 일별 실제 값 (1년 전 구간)")
+page_header("단기자금시장", real=True)
 
 df = money_market_rates()
 rate_cards(df, ["기준금리", "콜금리(익일)", "KOFR", "CD(91일)", "통안채(91일)", "CP(91일)"])

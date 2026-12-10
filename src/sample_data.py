@@ -1,13 +1,12 @@
 """대시보드 데이터.
 
-- 단기금리(기준금리·콜·KOFR·CD·통안91·CP)·MMF·CMA: 1년 전 구간 실제 일별 값 (data/kr_daily.csv)
-- 채권 금리·환율·KOSPI: 최근 12영업일(11/24~12/09)은 실제 일별 값, 그 이전은 ECOS 실제 월평균을 잇고
-  일별 흔들림만 샘플로 얹음 (data/kr_monthly.csv)
+- 국내 금리·환율·KOSPI: 1년 전 구간 ECOS 실제 일별 값 (data/kr_daily.csv)
 - 미국 지표(SOFR·미국채): FRED 실제 일별 값 (data/us_daily.csv)
 - 국공채 발행·잔액: ECOS 실제 월별 값 (data/kr_supply.csv)
+- 여전채 AA- 3년: 국고채 3년 + 신용스프레드 추정
 - RP 계약 북·담보·발행 일정: 실제 금리 수준에 맞춘 샘플
 데이터 갱신: python scripts/fetch_snapshot.py
-ECOS·FRED 키가 있으면(src/live.py) 해당 컬럼은 실시간 일별 값으로 바꾸고, 나머지만 위 방식으로 채운다.
+ECOS·FRED 키가 있으면(src/live.py) 해당 컬럼은 실시간 일별 값으로 바꾼다.
 """
 from datetime import date
 from pathlib import Path
@@ -18,64 +17,11 @@ import pandas as pd
 from src import live
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-AS_OF = pd.Timestamp("2026-12-09")  # 실제 일별 값 기준일
-
-REAL_DATES = pd.to_datetime([f"2026-{d}" for d in
-                             ["11-24", "11-25", "11-26", "11-27", "11-30", "12-01", "12-02", "12-03", "12-04", "12-07",
-                               "12-08", "12-09"]])
-REAL = {  # ECOS 일별 (817Y002, 731Y001, 802Y001). 단기금리는 data/kr_daily.csv에 1년치
-    "통안채 1년": [3.562, 3.564, 3.601, 3.634, 3.641, 3.658, 3.704, 3.723, 3.716, 3.709, 3.694, 3.681],
-    "국고채 3년": [3.640, 3.583, 3.622, 3.685, 3.674, 3.693, 3.739, 3.766, 3.741, 3.704, 3.682, 3.64],
-    "국고채 5년": [3.708, 3.648, 3.687, 3.734, 3.726, 3.736, 3.806, 3.838, 3.816, 3.778, 3.73, 3.663],
-    "국고채 10년": [3.819, 3.761, 3.790, 3.832, 3.841, 3.860, 3.930, 3.956, 3.929, 3.878, 3.843, 3.776],
-    "산금채 1년": [3.859, 3.845, 3.875, 3.902, 3.899, 3.915, 3.946, 3.959, 3.950, 3.935, 3.921, 3.901],
-    "회사채 AA- 3년": [4.318, 4.266, 4.294, 4.340, 4.334, 4.354, 4.403, 4.431, 4.405, 4.379, 4.355, 4.314],
-    "회사채 BBB- 3년": [10.155, 10.106, 10.131, 10.180, 10.171, 10.188, 10.236, 10.262, 10.236, 10.205, 10.182, 10.14],
-    "원/달러": [1346.6, 1343.6, 1343.9, 1342.7, 1341.1, 1333.7, 1324.7, 1326.1, 1321.0, 1317.3, 1315.2, 1316.8],
-    "KOSPI": [5006.03, 4697.51, 4711.21, 4915.68, 5221.17, 5284.58, 5348.86, 5518.27, 5241.55, 5223.94, 5328.41, 5260.88],
-}
-# 여전채 AA- 3년은 ECOS에 없어 국고채 3년 + 신용스프레드로 추정 (12/1 보도 66bp, 11월 이전은 70bp 가정)
+# 여전채 AA- 3년은 ECOS에 없어 국고채 3년 + 신용스프레드로 추정 (12/1 보도 66bp)
 CARD_SPREAD = 0.66
-REAL["여전채 AA- 3년"] = [round(v + CARD_SPREAD, 3) for v in REAL["국고채 3년"]]
-
 
 # 휴장일 (한국): 성탄절, 연말 휴장, 신정
 KR_HOLIDAYS = pd.to_datetime(["2026-12-25", "2026-12-31", "2027-01-01"])
-
-
-def _bdays(days: int) -> pd.DatetimeIndex:
-    return pd.bdate_range(end=AS_OF, periods=days)
-
-
-def _noise(rng, n: int, vol: float, phi: float = 0.9) -> np.ndarray:
-    """AR(1) 일별 흔들림. 실제 구간과 자연스럽게 이어지도록 끝으로 갈수록 0으로 줄인다."""
-    e = np.zeros(n)
-    for i in range(1, n):
-        e[i] = phi * e[i - 1] + rng.normal(0, vol)
-    taper = np.clip(np.linspace(n / 15, 0, n), 0, 1)  # 마지막 ~15영업일 동안 0으로 수렴
-    return e * taper
-
-
-def _monthly() -> pd.DataFrame:
-    df = pd.read_csv(DATA / "kr_monthly.csv", dtype={"date": str})
-    df["date"] = pd.to_datetime(df["date"], format="%Y%m")
-    return df.set_index("date")
-
-
-def _anchored(rng, name: str, idx: pd.DatetimeIndex, vol: float, month_end: bool = False,
-              anchors: pd.Series | None = None) -> np.ndarray:
-    """월별 실제 값을 이은 경로 + 샘플 흔들림, 마지막 10영업일은 실제 일별 값."""
-    real = np.array(REAL[name])
-    prefix_idx = idx[: len(idx) - len(real)]
-    m = (anchors if anchors is not None else _monthly()[name]).dropna()
-    # 월평균은 15일, 월말 종가는 그달 마지막 영업일에 둔다
-    pts = m.index + (pd.offsets.BMonthEnd(0) if month_end else pd.Timedelta(days=14))
-    pts = pd.Series(m.to_numpy(), index=pts)
-    pts = pts[pts.index < REAL_DATES[0]]
-    pts[REAL_DATES[0]] = real[0]
-    x = prefix_idx.asi8
-    path = np.interp(x, pts.index.asi8, pts.to_numpy())  # 첫 앵커 이전은 첫 값 유지
-    return np.concatenate([path + _noise(rng, len(prefix_idx), vol), real])
 
 
 def _us(idx: pd.DatetimeIndex, col: str) -> np.ndarray:
@@ -118,11 +64,14 @@ def _apply_live(df: pd.DataFrame, days: int) -> pd.DataFrame:
 
 
 def _kr_daily() -> pd.DataFrame:
-    """ECOS 일별 단기금리 스냅샷 (data/kr_daily.csv, 전 구간 실제 값).
+    """ECOS 일별 스냅샷 (data/kr_daily.csv, 전 구간 실제 값).
     기준금리는 주말 포함 매일 공표되므로 앞값으로 채우고, 나머지 지표가 모두 있는 영업일만 남긴다."""
     df = pd.read_csv(DATA / "kr_daily.csv", parse_dates=["date"]).set_index("date")
     df["기준금리"] = df["기준금리"].ffill()
     return df.dropna()
+
+
+AS_OF = _kr_daily().index[-1]  # 스냅샷 기준일 (모든 지표가 있는 마지막 영업일)
 
 
 def money_market_rates(days: int = 260) -> pd.DataFrame:
@@ -131,29 +80,14 @@ def money_market_rates(days: int = 260) -> pd.DataFrame:
 
 
 def sector_yields(days: int = 260) -> pd.DataFrame:
-    rng = np.random.default_rng(2)
-    idx = _bdays(days)
-    m = _monthly()
-    df = pd.DataFrame(index=idx)
-    for name, vol in [("국고채 3년", 0.012), ("국고채 5년", 0.013), ("국고채 10년", 0.014), ("통안채 1년", 0.009),
-                      ("산금채 1년", 0.009), ("회사채 AA- 3년", 0.012), ("회사채 BBB- 3년", 0.012)]:
-        df[name] = _anchored(rng, name, idx, vol)
-    df["여전채 AA- 3년"] = _anchored(rng, "여전채 AA- 3년", idx, 0.012, anchors=m["국고채 3년"] + 0.70)
-    df = _apply_live(df, days)
-    if (kr := _live_kr()) is not None and "국고채 3년" in kr:
-        df["여전채 AA- 3년"] = df["국고채 3년"] + CARD_SPREAD
-    order = ["국고채 3년", "국고채 5년", "국고채 10년", "통안채 1년", "산금채 1년",
-             "여전채 AA- 3년", "회사채 AA- 3년", "회사채 BBB- 3년"]
-    return df[order].rename(columns={"여전채 AA- 3년": "여전채 AA- 3년(추정)"}).round(3)
+    cols = ["국고채 3년", "국고채 5년", "국고채 10년", "통안채 1년", "산금채 1년", "회사채 AA- 3년", "회사채 BBB- 3년"]
+    df = _apply_live(_kr_daily()[cols].tail(days), days)
+    df.insert(5, "여전채 AA- 3년(추정)", df["국고채 3년"] + CARD_SPREAD)
+    return df.round(3)
 
 
 def macro_indicators(days: int = 260) -> pd.DataFrame:
-    rng = np.random.default_rng(3)
-    idx = _bdays(days)
-    df = pd.DataFrame(index=idx)
-    df["원/달러"] = _anchored(rng, "원/달러", idx, 4.0)
-    df["KOSPI"] = _anchored(rng, "KOSPI", idx, 60.0, month_end=True)
-    df = _apply_live(df, days)
+    df = _apply_live(_kr_daily()[["원/달러", "KOSPI"]].tail(days), days)
     idx = df.index
     df["미국채 10년(%)"] = _us(idx, "미국채 10년(%)")
     df["미국채 2년(%)"] = _us(idx, "미국채 2년(%)")
