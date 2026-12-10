@@ -15,7 +15,8 @@ jo = lambda v: f"{v / 10000:,.2f}조원"
 next_day = book["만기일"].min()
 due_next = amt[book["만기일"] == next_day].sum()
 due7 = amt[book["잔존일수"] <= 7].sum()
-wavg_days = (book["잔존일수"] * amt).sum() / total
+year_end = pd.Timestamp(year=TODAY.year, month=12, day=31)
+across = amt[book["만기일"] > year_end].sum()
 inst = book[book["구분"] == "기관 RP"]
 inst_rate = (inst["금리(%)"] * inst["금액(억원)"]).sum() / inst["금액(억원)"].sum()
 kofr = REAL["KOFR"][-1]
@@ -25,7 +26,7 @@ stat_strip([
     ("RP 매도 잔고", jo(total), None, f"{len(book)}건"),
     (f"{next_day:%m/%d} 만기 도래", jo(due_next), None, f"잔고의 {due_next / total:.0%}"),
     ("7일 내 만기", jo(due7), None, f"잔고의 {due7 / total:.0%}"),
-    ("가중평균 잔존만기", f"{wavg_days:.1f}일", None, "금액 가중"),
+    ("연말 넘는 조달", jo(across), None, f"잔고의 {across / total:.0%}"),
     ("기관 RP 가중금리", f"{inst_rate:.3f}%", None, f"KOFR 대비 {(inst_rate - kofr) * 100:+.1f}bp"),
     ("담보 가용", jo(free), None, f"보유의 {free / coll['보유'].sum():.0%}"),
 ])
