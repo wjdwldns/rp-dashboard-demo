@@ -80,9 +80,9 @@ h3 { font-size: 1.02rem !important; font-weight: 600 !important; margin-top: 1.4
 .news .sum { color:%(ink2)s; font-size:.85rem; margin-top:.2rem; line-height:1.5; }
 .news .src { color:#6b727d; font-size:.75rem; margin-top:.25rem; }
 .events { list-style:none; padding:0; margin:0; }
-.events li { display:flex; gap:.8rem; padding:.55rem 0; border-bottom:1px solid #232830; font-size:.9rem; }
+.events li { display:flex; flex-wrap:wrap; gap:.15rem .8rem; padding:.55rem 0; border-bottom:1px solid #232830; font-size:.9rem; }
 .events .d { color:%(ink2)s; font-variant-numeric: tabular-nums; min-width:4.6rem; white-space:nowrap; }
-.events .t { flex:1; }
+.events .t { flex:1 1 9rem; min-width:0; word-break:keep-all; }
 .events .amt { color:%(ink2)s; font-variant-numeric: tabular-nums; white-space:nowrap; }
 .events li.hl .t { color:#f2b84b; }
 </style>
@@ -125,6 +125,13 @@ def rate_cards(df: pd.DataFrame, cols: list[str]):
     items = []
     for col in cols:
         bp = (last[col] - prev[col]) * 100
+        if col == "기준금리":  # 매일 0bp라 의미가 없으니 마지막 변경일과 폭을 보여준다
+            moves = df[col].diff()
+            moves = moves[moves != 0].dropna()
+            if len(moves):
+                step = moves.iloc[-1] * 100
+                items.append((col, f"{last[col]:.3f}%", None, f"{moves.index[-1]:%m/%d} {step:+.0f}bp 이후"))
+                continue
         items.append((col, f"{last[col]:.3f}%", round(bp, 1), f"{abs(bp):.1f}bp"))
     stat_strip(items)
 

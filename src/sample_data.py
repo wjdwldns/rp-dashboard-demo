@@ -107,15 +107,27 @@ def _us(idx: pd.DatetimeIndex, col: str) -> np.ndarray:
     return us.reindex(us.index.union(idx)).ffill().bfill().reindex(idx).to_numpy()
 
 
+def _live_kr() -> pd.DataFrame | None:
+    """ECOS 실시간 값을 모든 지표가 공개된 마지막 날까지만 쓴다.
+    지표마다 공개 시점이 달라(콜·KOFR은 하루 늦음) 끝을 맞추지 않으면 앞당겨 채운 값이 '전일 대비 0bp'로 보인다.
+    기준금리는 매일 바뀌는 값이 아니라 기준에서 뺀다."""
+    kr = live.kr_daily()
+    if kr is None:
+        return None
+    kr = kr.dropna(axis=1, how="all")
+    ends = [kr[c].last_valid_index() for c in kr.columns if c != "기준금리"]
+    return kr.loc[:min(ends)] if ends else kr
+
+
 def as_of() -> tuple[pd.Timestamp, bool]:
     """(국내 데이터 기준일, 실시간 여부)."""
-    kr = live.kr_daily()
+    kr = _live_kr()
     return (kr.index[-1], True) if kr is not None else (AS_OF, False)
 
 
 def _apply_live(df: pd.DataFrame, days: int) -> pd.DataFrame:
     """ECOS 실시간 값이 있으면 그 날짜축으로 옮기고, 받은 컬럼은 실제 값으로 바꾼다. 못 받은 컬럼은 샘플을 이어 쓴다."""
-    kr = live.kr_daily()
+    kr = _live_kr()
     if kr is None:
         return df
     idx = kr.index[-days:]
@@ -148,7 +160,7 @@ def sector_yields(days: int = 260) -> pd.DataFrame:
         df[name] = _anchored(rng, name, idx, vol)
     df["여전채 AA- 3년"] = _anchored(rng, "여전채 AA- 3년", idx, 0.012, anchors=m["국고채 3년"] + 0.70)
     df = _apply_live(df, days)
-    if (kr := live.kr_daily()) is not None and "국고채 3년" in kr:
+    if (kr := _live_kr()) is not None and "국고채 3년" in kr:
         df["여전채 AA- 3년"] = df["국고채 3년"] + CARD_SPREAD
     order = ["국고채 3년", "국고채 5년", "국고채 10년", "통안채 1년", "산금채 1년",
              "여전채 AA- 3년", "회사채 AA- 3년", "회사채 BBB- 3년"]
