@@ -1,12 +1,10 @@
-from datetime import date
-
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.io as pio
 import plotly.express as px
 import streamlit as st
 
-from src.sample_data import AS_OF
+from src.sample_data import AS_OF, REAL_DATES, TODAY
 
 PERIODS = {"1M": 22, "3M": 66, "6M": 130, "1Y": 260}
 
@@ -32,6 +30,8 @@ SERIES_COLOR = {
     "CD91 − KOFR": PALETTE[3], "CD91 − 기준금리": PALETTE[0], "CD91 − 통안91": PALETTE[4], "CP91 − CD91": PALETTE[2],
     "현재": PALETTE[0], "1개월 전": PALETTE[1], "3개월 전": "#8a919c",
     "원/달러": PALETTE[0], "미국채 10년": PALETTE[7], "미국채 2년": PALETTE[6], "MMF 설정액(조원)": PALETTE[2],
+    "기관 RP": PALETTE[0], "대고객 RP 수시형": PALETTE[1], "대고객 RP 약정형": PALETTE[2],
+    "담보 제공": PALETTE[0], "가용": "#4a525e",
 }
 
 DATE_AXIS = dict(tickformat="%m/%d", hoverformat="%Y-%m-%d")
@@ -81,7 +81,10 @@ h3 { font-size: 1.02rem !important; font-weight: 600 !important; margin-top: 1.4
 .news .src { color:#6b727d; font-size:.75rem; margin-top:.25rem; }
 .events { list-style:none; padding:0; margin:0; }
 .events li { display:flex; gap:.8rem; padding:.55rem 0; border-bottom:1px solid #232830; font-size:.9rem; }
-.events .d { color:%(ink2)s; font-variant-numeric: tabular-nums; min-width:3.2rem; }
+.events .d { color:%(ink2)s; font-variant-numeric: tabular-nums; min-width:4.6rem; white-space:nowrap; }
+.events .t { flex:1; }
+.events .amt { color:%(ink2)s; font-variant-numeric: tabular-nums; white-space:nowrap; }
+.events li.hl .t { color:#f2b84b; }
 </style>
 """ % dict(font=FONT, ink=INK, ink2=INK_2, up=UP, down=DOWN)
 
@@ -95,9 +98,9 @@ def page_header(title: str, real: bool = False, live: bool = False):
     st.title(title)
     if real:
         badge = (f'<span class="pill live">실제 값 {AS_OF:%m/%d} 기준</span>'
-                 '<span>최근 10영업일 실제 일별 값 · 이전은 실제 월평균 기반</span>')
+                 f'<span>최근 {len(REAL_DATES)}영업일 실제 일별 값 · 이전은 실제 월평균 기반</span>')
     else:
-        badge = f'<span class="pill">샘플 데이터</span><span>기준일 {date.today():%Y-%m-%d}</span>'
+        badge = f'<span class="pill">샘플 데이터</span><span>기준일 {TODAY:%Y-%m-%d}</span>'
     if live:
         badge += '<span class="pill live">뉴스 실시간</span>'
     st.markdown(f'<div class="page-meta">{badge}</div>', unsafe_allow_html=True)
@@ -158,4 +161,35 @@ def bar_chart(df: pd.DataFrame, x: str, y: str, color: str | None = None, unit: 
     fig.update_traces(marker_line_width=0, hovertemplate=f"%{{y:,.1f}}{unit}<extra>%{{fullData.name}}</extra>")
     fig.update_layout(xaxis_title=None, yaxis_title=None, legend_title_text="")
     fig.update_xaxes(**DATE_AXIS)
+    fig.update_yaxes(tickformat=",.0f")
     show(fig, height)
+
+
+def hbar(df: pd.DataFrame, unit: str = "억원", height: int | None = None):
+    """가로 막대. 열이 둘 이상이면 누적. 행 순서대로 위에서 아래로 그린다."""
+    fig = go.Figure()
+    for i, c in enumerate(df.columns):
+        fig.add_bar(y=df.index, x=df[c], name=c, orientation="h", marker_line_width=0,
+                    marker_color=SERIES_COLOR.get(c, PALETTE[i]),
+                    hovertemplate=f"%{{y}}<br>%{{x:,.0f}}{unit}<extra>{c}</extra>")
+    fig.update_layout(barmode="stack", showlegend=len(df.columns) > 1, hovermode="closest", bargap=0.35,
+                      legend_traceorder="normal")
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    fig.update_xaxes(showgrid=True, tickformat=",.0f")
+    show(fig, height or 60 + 34 * len(df))
+
+
+WEEKDAY = "월화수목금토일"
+md_wd = lambda d: f"{d:%m/%d} ({WEEKDAY[d.weekday()]})"
+
+
+def event_list(df: pd.DataFrame, highlight=("휴장", "연말")):
+    """일정 목록 (일자·구분·내용·규모(조원)). 휴장·연말 일정은 강조."""
+    lis = []
+    for _, r in df.iterrows():
+        d, amt = r["일자"], r["규모(조원)"]
+        amt = "" if pd.isna(amt) else f"{amt:.1f}조"
+        cls = "hl" if r["구분"] in highlight else ""
+        lis.append(f'<li class="{cls}"><span class="d">{md_wd(d)}</span>'
+                   f'<span class="t">{r["내용"]}</span><span class="amt">{amt}</span></li>')
+    st.markdown(f'<ul class="events">{"".join(lis)}</ul>', unsafe_allow_html=True)

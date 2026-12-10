@@ -1,13 +1,12 @@
 import html
 
-import pandas as pd
 import streamlit as st
 
 from src.news import fetch_news, is_relevant
-from src.sample_data import TODAY, calendar, macro_indicators
-from src.ui import line_chart, page_header, stat_strip
+from src.sample_data import calendar, macro_indicators
+from src.ui import event_list, line_chart, page_header, stat_strip
 
-page_header("매크로 브리핑", real=True, live=True)
+page_header("매크로·일정", real=True, live=True)
 
 df = macro_indicators()
 last = df.iloc[-1]
@@ -37,11 +36,9 @@ with left:
     )
     st.markdown(f'<div class="news">{rows}</div>', unsafe_allow_html=True)
 with right:
-    st.subheader("향후 2주 이벤트")
-    ev = calendar()
-    ev = ev[(ev["일자"] < TODAY + pd.Timedelta(days=14)) & ev["규모(조원)"].isna()]
-    lis = "".join(f'<li><span class="d">{r["일자"]:%m/%d}</span><span>{r["내용"]}</span></li>' for _, r in ev.iterrows())
-    st.markdown(f'<ul class="events">{lis}</ul>', unsafe_allow_html=True)
+    st.subheader("발행·운영 일정 (향후 6주)")
+    with st.container(height=420, border=False):
+        event_list(calendar())
     st.subheader("원/달러")
     line_chart(df.tail(66), ["원/달러"], "원", height=220)
     st.subheader("미국 금리")

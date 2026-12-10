@@ -1,63 +1,88 @@
-import plotly.graph_objects as go
+import pandas as pd
 import streamlit as st
 
-from src.sample_data import mmf_aum, rp_book
-from src.ui import BG, PALETTE, bar_chart, line_chart, page_header, show, stat_strip
+from src.sample_data import REAL, TODAY, calendar, collateral, rp_book
+from src.ui import bar_chart, event_list, hbar, md_wd, page_header, stat_strip
 
-page_header("RP 포지션 / 유동성")
+page_header("RP 운용 현황")
 
 book = rp_book()
-total = book["금액(억원)"].sum()
-wavg_rate = (book["금리(%)"] * book["금액(억원)"]).sum() / total
-wavg_days = (book["잔존일수"] * book["금액(억원)"]).sum() / total
-due7 = book.loc[book["잔존일수"] <= 7, "금액(억원)"].sum()
+coll = collateral(book)
+amt = book["금액(억원)"]
+total = amt.sum()
+jo = lambda v: f"{v / 10000:,.2f}조원"
+
+next_day = book["만기일"].min()
+due_next = amt[book["만기일"] == next_day].sum()
+due7 = amt[book["잔존일수"] <= 7].sum()
+wavg_days = (book["잔존일수"] * amt).sum() / total
+inst = book[book["구분"] == "기관 RP"]
+inst_rate = (inst["금리(%)"] * inst["금액(억원)"]).sum() / inst["금액(억원)"].sum()
+kofr = REAL["KOFR"][-1]
+free = coll["가용"].sum()
 
 stat_strip([
-    ("RP 매도 잔고", f"{total / 10000:,.2f}조원", None, f"{len(book)}건"),
-    ("가중평균 조달금리", f"{wavg_rate:.3f}%", None, "금액 가중"),
+    ("RP 매도 잔고", jo(total), None, f"{len(book)}건"),
+    (f"{next_day:%m/%d} 만기 도래", jo(due_next), None, f"잔고의 {due_next / total:.0%}"),
+    ("7일 내 만기", jo(due7), None, f"잔고의 {due7 / total:.0%}"),
     ("가중평균 잔존만기", f"{wavg_days:.1f}일", None, "금액 가중"),
-    ("7일 내 만기 도래", f"{due7 / 10000:,.2f}조원", None, f"잔고의 {due7 / total:.0%}"),
+    ("기관 RP 가중금리", f"{inst_rate:.3f}%", None, f"KOFR 대비 {(inst_rate - kofr) * 100:+.1f}bp"),
+    ("담보 가용", jo(free), None, f"보유의 {free / coll['보유'].sum():.0%}"),
 ])
 
 left, right = st.columns([3, 2], gap="large")
 with left:
-    st.subheader("만기 사다리 (향후 30일)")
-    ladder = book[book["잔존일수"] <= 30].groupby("만기일", as_index=False)["금액(억원)"].sum()
-    bar_chart(ladder, "만기일", "금액(억원)", unit="억원")
+    st.subheader("만기 구간별 잔고")
+    buckets = ["익영업일", "2~7일", "8~30일", "31~90일", "91일 이상"]
+    cut = pd.cut(book["잔존일수"], [0, 1, 7, 30, 90, 10_000], labels=buckets)
+    cut[book["만기일"] == next_day] = "익영업일"  # 주말·휴장을 끼면 잔존일수가 1보다 크다
+    ladder = book.assign(구간=cut).groupby(["구간", "구분"], as_index=False, observed=False)["금액(억원)"].sum()
+    bar_chart(ladder, "구간", "금액(억원)", color="구분", unit="억원", height=330)
 with right:
-    st.subheader("구성")
-    by = st.segmented_control("기준", ["상대방", "구분", "담보"], default="상대방", label_visibility="collapsed") or "상대방"
-    comp = book.groupby(by)["금액(억원)"].sum().sort_values(ascending=False)
-    fig = go.Figure(go.Pie(
-        labels=comp.index, values=comp.values, hole=0.62, sort=False, direction="clockwise",
-        marker=dict(colors=PALETTE[:len(comp)], line=dict(color=BG, width=2)),
-        textinfo="percent", textfont=dict(color="#ffffff", size=11),
-        hovertemplate="%{label}<br>%{value:,.0f}억원 (%{percent})<extra></extra>",
-    ))
-    fig.update_layout(legend=dict(orientation="v", x=1, y=0.5, yanchor="middle"), margin=dict(t=8))
-    show(fig, 280)
+    st.subheader("향후 3주 일정")
+    ev = calendar()
+    with st.container(height=360, border=False):
+        event_list(ev[ev["일자"] < TODAY + pd.Timedelta(days=21)])
 
-st.subheader("금리 쇼크 시나리오")
-s1, s2 = st.columns(2, gap="large")
-shock = s1.slider("시장금리 변화 (bp)", -50, 100, 25, step=5)
-horizon = s2.slider("롤오버 기간 (일)", 1, 30, 7)
+left, right = st.columns([3, 2], gap="large")
+with left:
+    st.subheader("7일 내 만기 계약")
+    soon = book[book["잔존일수"] <= 7].sort_values(["만기일", "금액(억원)"], ascending=[True, False])
+    st.dataframe(
+        soon.assign(만기일=soon["만기일"].map(md_wd))[["만기일", "상대방", "구분", "담보", "금액(억원)", "금리(%)"]],
+        hide_index=True, width="stretch", height=320,
+        column_config={
+            "금액(억원)": st.column_config.ProgressColumn(format="%,.0f", min_value=0, max_value=float(soon["금액(억원)"].max())),
+            "금리(%)": st.column_config.NumberColumn(format="%.3f"),
+        })
+with right:
+    st.subheader("상대방별 잔고")
+    hbar(book.groupby("상대방")["금액(억원)"].sum().sort_values(ascending=False).to_frame())
 
-rollover = book[book["잔존일수"] <= horizon]
-roll_amt = rollover["금액(억원)"].sum()
-# 롤오버분이 같은 약정일수로 (기존 금리 + 쇼크)에 재조달된다고 가정
-annual_cost = roll_amt * shock / 10000
-period_cost = (rollover["금액(억원)"] * shock / 10000 * rollover["약정일수"] / 365).sum()
+left, right = st.columns([3, 2], gap="large")
+with left:
+    st.subheader("기간별 조달 현황")
+    g = book.assign(가중=book["금리(%)"] * amt).groupby(["구분", "약정일수"])
+    tenor = g.agg(건수=("금액(억원)", "size"), 금액=("금액(억원)", "sum"), 가중=("가중", "sum")).reset_index()
+    tenor["가중금리(%)"] = tenor["가중"] / tenor["금액"]
+    tenor["KOFR 대비(bp)"] = (tenor["가중금리(%)"] - kofr) * 100
+    tenor["비중"] = tenor["금액"] / total * 100
+    tenor["약정"] = tenor["약정일수"].map(lambda d: f"{d}일")
+    st.dataframe(
+        tenor[["구분", "약정", "금액", "비중", "가중금리(%)", "KOFR 대비(bp)"]].rename(columns={"금액": "금액(억원)"}),
+        hide_index=True, width="stretch", height=35 * (len(tenor) + 1) + 3,
+        column_config={
+            "약정": st.column_config.TextColumn(width="small"),
+            "금액(억원)": st.column_config.NumberColumn(format="%,.0f", width="small"),
+            "비중": st.column_config.ProgressColumn(format="%.0f%%", min_value=0, max_value=100, width="small"),
+            "가중금리(%)": st.column_config.NumberColumn(format="%.3f", width="small"),
+            "KOFR 대비(bp)": st.column_config.NumberColumn(format="%+.1f", width="small"),
+        })
+with right:
+    st.subheader("담보 채권 제공·가용")
+    hbar(coll[["담보 제공", "가용"]])
 
-stat_strip([
-    ("롤오버 대상 금액", f"{roll_amt / 10000:,.2f}조원", None, f"{len(rollover)}건"),
-    ("연환산 이자비용 변화", f"{annual_cost:+,.1f}억원", annual_cost, "비용 증가" if annual_cost > 0 else "비용 감소" if annual_cost < 0 else "변화 없음"),
-    ("1회 롤오버 기간 비용 변화", f"{period_cost * 10000:+,.0f}만원", None, "약정 기간 기준"),
-])
-
-st.subheader("MMF 설정액 추이 (RP 매수 수급)")
-line_chart(mmf_aum().to_frame(), ["MMF 설정액(조원)"], "조원", height=260)
-
-with st.expander("계약 상세"):
+with st.expander(f"전체 계약 ({len(book)}건)"):
     st.dataframe(book, hide_index=True, width="stretch", column_config={
         "체결일": st.column_config.DateColumn(format="YYYY-MM-DD"),
         "만기일": st.column_config.DateColumn(format="YYYY-MM-DD"),
