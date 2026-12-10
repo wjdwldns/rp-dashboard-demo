@@ -1,5 +1,6 @@
 ﻿import streamlit as st
 
+from src.sample_data import as_of
 from src.ui import apply_style
 
 st.set_page_config(page_title="RP 운용 대시보드", page_icon=":material/monitoring:", layout="wide")
@@ -18,7 +19,7 @@ pages = {
 }
 
 st.sidebar.markdown("**RP 운용 대시보드**")
-st.sidebar.caption("Demo · 데이터 기준 2026-12-07")
+st.sidebar.caption(f"Demo · 데이터 기준 {as_of()[0]:%Y-%m-%d}")
 nav = st.navigation(pages)
 st.sidebar.caption("출처: 한국은행 ECOS · FRED · 금융투자협회 · 연합뉴스/매일경제 RSS")
 nav.run()
