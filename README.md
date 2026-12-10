@@ -2,6 +2,8 @@
 
 증권사 RP 운용 데스크가 매일 보는 단기자금시장·채권 금리·조달 포지션을 한 화면에 모은 Streamlit 대시보드입니다.
 
+배포: https://rp-dashboard-demo-kyyagseo8rzwbb9vtxfkdg.streamlit.app/
+
 ## 화면 구성
 
 | 페이지 | 내용 |
