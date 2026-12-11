@@ -99,7 +99,7 @@ def page_header(title: str, real: bool = False, live: bool = False, detail: str 
     st.title(title)
     if real:
         d, is_live = as_of()
-        badge = (f'<span class="pill live">ECOS·FRED 실시간 {d:%m/%d} 기준</span>' if is_live else
+        badge = (f'<span class="pill live">ECOS·FRED API · {d:%m/%d} 기준 (콜·KOFR 공개 지연)</span>' if is_live else
                  f'<span class="pill live">실제 값 {d:%m/%d} 기준</span>'
                  f'<span>{detail or "ECOS 일별 실제 값 (1년 전 구간)"}</span>')
     else:
